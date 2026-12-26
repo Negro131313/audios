@@ -1,0 +1,539 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Escucha Mandarin</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    background: #121212;
+    color: white;
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    margin: 0;
+    padding: 20px;
+}
+
+.contenedor {
+    width: 100%;
+    max-width: 650px;
+    background: #202020;
+    border-radius: 20px;
+    padding: 30px;
+    text-align: center;
+    box-shadow: 0 8px 30px #0005;
+}
+
+h1 {
+    font-size: 26px;
+    margin-top: 0;
+}
+
+#contador {
+    color: #aaa;
+    font-size: 15px;
+    margin-bottom: 25px;
+}
+
+#escuchar {
+    background: #3478f6;
+    color: white;
+    font-size: 20px;
+    padding: 18px 30px;
+    border-radius: 50px;
+    margin: 15px 0;
+}
+
+button {
+    border: none;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 17px;
+    padding: 14px 22px;
+    border-radius: 10px;
+    transition: 0.2s;
+}
+
+button:hover {
+    opacity: 0.85;
+}
+
+textarea {
+    width: 100%;
+    min-height: 110px;
+    background: #303030;
+    border: 2px solid #555;
+    border-radius: 12px;
+    color: white;
+    font-size: 24px;
+    padding: 15px;
+    resize: vertical;
+    outline: none;
+    margin: 20px 0;
+}
+
+textarea:focus {
+    border-color: #3478f6;
+}
+
+.botones {
+    display: flex;
+    gap: 12px;
+}
+
+.botones button {
+    flex: 1;
+}
+
+#skip {
+    background: #555;
+    color: white;
+}
+
+#enter {
+    background: #16a34a;
+    color: white;
+}
+
+#resultado {
+    display: none;
+    background: #292929;
+    border-radius: 12px;
+    padding: 20px;
+    margin-top: 20px;
+}
+
+#chino {
+    font-size: 32px;
+    line-height: 1.5;
+    margin-bottom: 12px;
+}
+
+#traduccion {
+    font-size: 20px;
+    color: #ddd;
+    line-height: 1.5;
+}
+
+#mensaje {
+    font-size: 20px;
+    font-weight: bold;
+    margin: 15px 0;
+}
+
+#velocidad {
+    background: #303030;
+    color: white;
+    border: 1px solid #555;
+    border-radius: 8px;
+    padding: 8px;
+    font-size: 15px;
+}
+
+#barra {
+    height: 6px;
+    background: #383838;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 20px;
+}
+
+#progreso {
+    height: 100%;
+    background: #3478f6;
+    width: 0%;
+}
+
+#final {
+    display: none;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="contenedor">
+
+    <h1>🎧 Escucha en mandarín</h1>
+
+    <div id="contador"></div>
+
+    <div id="barra">
+        <div id="progreso"></div>
+    </div>
+
+    <div id="ejercicio">
+
+        <button id="escuchar" onclick="hablar()">
+            🔊 Escuchar
+        </button>
+
+        <div>
+            Velocidad:
+            <select id="velocidad">
+                <option value="0.6">Muy lenta</option>
+                <option value="0.8">Lenta</option>
+                <option value="1" selected>Normal</option>
+                <option value="1.2">Rápida</option>
+            </select>
+        </div>
+
+        <textarea
+            id="respuesta"
+            placeholder="Escribe lo que escuchas..."
+            spellcheck="false"
+        ></textarea>
+
+        <div id="mensaje"></div>
+
+        <div id="resultado">
+            <div id="chino"></div>
+            <div id="traduccion"></div>
+        </div>
+
+        <div class="botones">
+            <button id="skip" onclick="saltar()">
+                Skip
+            </button>
+
+            <button id="enter" onclick="comprobar()">
+                Enter ↵
+            </button>
+        </div>
+
+    </div>
+
+    <div id="final">
+        <h2>¡Terminaste!</h2>
+        <p id="resumen"></p>
+
+        <button onclick="reiniciar()">
+            Volver a empezar
+        </button>
+    </div>
+
+</div>
+
+<script src="frases.js"></script>
+
+<script>
+// ========================================
+// VARIABLES
+// ========================================
+
+let lista = [];
+let indice = 0;
+let aciertos = 0;
+let saltadas = 0;
+let revelado = false;
+
+const respuesta = document.getElementById("respuesta");
+const resultado = document.getElementById("resultado");
+const mensaje = document.getElementById("mensaje");
+const botonEnter = document.getElementById("enter");
+const botonSkip = document.getElementById("skip");
+
+// ========================================
+// MEZCLAR ORACIONES
+// ========================================
+
+function mezclar(array) {
+
+    const copia = [...array];
+
+    for (let i = copia.length - 1; i > 0; i--) {
+
+        const j = Math.floor(Math.random() * (i + 1));
+
+        [copia[i], copia[j]] = [copia[j], copia[i]];
+
+    }
+
+    return copia;
+
+}
+
+// ========================================
+// VOZ EN MANDARÍN
+// ========================================
+
+function hablar() {
+
+    if (indice >= lista.length) return;
+
+    if (!("speechSynthesis" in window)) {
+
+        mensaje.textContent =
+            "Tu navegador no admite síntesis de voz.";
+
+        return;
+
+    }
+
+    window.speechSynthesis.cancel();
+
+    const voz = new SpeechSynthesisUtterance(
+        lista[indice][0]
+    );
+
+    voz.lang = "zh-CN";
+
+    voz.rate = parseFloat(
+        document.getElementById("velocidad").value
+    );
+
+    voz.pitch = 1;
+    voz.volume = 1;
+
+    const voces = window.speechSynthesis.getVoices();
+
+    const vozChina = voces.find(
+        v => v.lang.replace("_", "-").toLowerCase() === "zh-cn"
+    ) || voces.find(
+        v => v.lang.toLowerCase().startsWith("zh")
+    );
+
+    if (vozChina) {
+        voz.voice = vozChina;
+    }
+
+    window.speechSynthesis.speak(voz);
+
+}
+
+// ========================================
+// NORMALIZAR RESPUESTAS
+// Ignora espacios y signos de puntuación.
+// ========================================
+
+function limpiar(texto) {
+
+    return texto
+        .trim()
+        .replace(/[\s\p{P}\p{S}]/gu, "");
+
+}
+
+// ========================================
+// MOSTRAR NUEVO EJERCICIO
+// ========================================
+
+function mostrarEjercicio() {
+
+    window.speechSynthesis.cancel();
+
+    if (indice >= lista.length) {
+
+        terminar();
+        return;
+
+    }
+
+    revelado = false;
+
+    respuesta.value = "";
+    respuesta.disabled = false;
+
+    resultado.style.display = "none";
+
+    mensaje.textContent = "";
+
+    botonEnter.textContent = "Enter ↵";
+    botonSkip.disabled = false;
+
+    document.getElementById("contador").textContent =
+        `Oración ${indice + 1} de ${lista.length}`;
+
+    document.getElementById("progreso").style.width =
+        `${indice / lista.length * 100}%`;
+
+    respuesta.focus();
+
+    hablar();
+
+}
+
+// ========================================
+// COMPROBAR RESPUESTA
+// ========================================
+
+function comprobar() {
+
+    if (revelado) {
+
+        indice++;
+        mostrarEjercicio();
+        return;
+
+    }
+
+    if (!respuesta.value.trim()) {
+
+        mensaje.textContent = "Escribe una respuesta.";
+        mensaje.style.color = "#facc15";
+
+        return;
+
+    }
+
+    const escrita = limpiar(respuesta.value);
+
+    const correcta = limpiar(lista[indice][0]);
+
+    if (escrita === correcta) {
+
+        aciertos++;
+
+        mensaje.textContent = "¡Correcto! ✓";
+        mensaje.style.color = "#4ade80";
+
+        revelarRespuesta();
+
+    } else {
+
+        mensaje.textContent =
+            "Incorrecto. Inténtalo otra vez.";
+
+        mensaje.style.color = "#f87171";
+
+        respuesta.focus();
+
+    }
+
+}
+
+// ========================================
+// SKIP
+// ========================================
+
+function saltar() {
+
+    if (revelado) return;
+
+    saltadas++;
+
+    mensaje.textContent = "Respuesta revelada";
+    mensaje.style.color = "#facc15";
+
+    revelarRespuesta();
+
+}
+
+// ========================================
+// REVELAR CHINO Y TRADUCCIÓN
+// ========================================
+
+function revelarRespuesta() {
+
+    revelado = true;
+
+    window.speechSynthesis.cancel();
+
+    document.getElementById("chino").textContent =
+        lista[indice][0];
+
+    document.getElementById("traduccion").textContent =
+        lista[indice][1];
+
+    resultado.style.display = "block";
+
+    respuesta.disabled = true;
+
+    botonSkip.disabled = true;
+
+    botonEnter.textContent = "Siguiente →";
+
+    botonEnter.focus();
+
+}
+
+// ========================================
+// TECLA ENTER
+// ========================================
+
+document.addEventListener("keydown", function(e) {
+
+    if (e.isComposing || e.keyCode === 229) return;
+
+    if (e.key === "Enter" && !e.shiftKey) {
+
+        e.preventDefault();
+
+        if (indice < lista.length) {
+            comprobar();
+        }
+
+    }
+
+});
+
+// ========================================
+// RESULTADO FINAL
+// ========================================
+
+function terminar() {
+
+    document.getElementById("ejercicio").style.display =
+        "none";
+
+    document.getElementById("final").style.display =
+        "block";
+
+    document.getElementById("progreso").style.width =
+        "100%";
+
+    document.getElementById("contador").textContent =
+        "Ejercicio terminado";
+
+    document.getElementById("resumen").textContent =
+        `Correctas: ${aciertos} | Skip: ${saltadas}`;
+
+}
+
+// ========================================
+// REINICIAR SIN GUARDAR PROGRESO
+// ========================================
+
+function reiniciar() {
+
+    lista = mezclar(ORACIONES);
+
+    indice = 0;
+    aciertos = 0;
+    saltadas = 0;
+    revelado = false;
+
+    document.getElementById("ejercicio").style.display =
+        "block";
+
+    document.getElementById("final").style.display =
+        "none";
+
+    mostrarEjercicio();
+
+}
+
+// ========================================
+// INICIAR
+// ========================================
+
+if ("speechSynthesis" in window) {
+    window.speechSynthesis.getVoices();
+}
+
+reiniciar();
+
+</script>
+
+</body>
+</html>
